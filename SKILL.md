@@ -84,10 +84,39 @@ print(client.chat("Bạn là bình luận viên bóng đá Việt Nam.",
 | `football_analysis` | Phân tích chiến thuật (战术分析) |
 | `social_post` | Bài đăng ngắn mạng xã hội (社交短帖) |
 
-### Đa thể loại
+### Đa thể loại (20 chủ đề, tự động nhận diện)
+
+20 thể loại phổ thông — mỗi thể loại có **thẻ quy tắc riêng**
+(`references/cards/<genre>.md`) và **tập bài mẫu riêng**
+
+| genre | Thể loại | genre | Thể loại |
+|-------|----------|-------|----------|
+| `van_hoc` | Văn học / truyện kể | `du_lich` | Du lịch |
+| `van_hoa_phong_tuc` | Văn hóa phong tục | `cong_viec` | Công việc / nghề nghiệp |
+| `nghe_thuat` | Nghệ thuật | `lich_su` | Lịch sử |
+| `ton_giao` | Tôn giáo | `dia_ly` | Địa lý |
+| `doi_song` | Đời sống | `di_san` | Di sản |
+| `giai_tri` | Giải trí | `quan_su` | Quân sự |
+| `am_thuc` | Ẩm thực | `the_che` | Thể chế / chính sách |
+| `y_te` | Y tế / sức khỏe | `hoc_thuat` | Học thuật |
+| `tai_chinh` | Tài chính | `phap_luat` | Pháp luật |
+| `cong_nghe` | Công nghệ | `giao_duc` | Giáo dục |
+
+**Không cần nhớ tên genre** — `detect_genre()` tự nhận diện từ nội dung yêu cầu:
+
+```bash
+python bin/viet_writer.py --task "Viết bài giới thiệu về phở Hà Nội"
+# → tự nhận am_thuc; nạp thẻ quy tắc + bài mẫu ẩm thực
+```
+
+`--genre` tường minh luôn được ưu tiên. **Tên genre sai → báo lỗi** (không âm thầm
+rơi về quy tắc chung).
+
+### Thể loại cũ (danh nghĩa)
+
 | genre | Thể loại |
 |-------|----------|
-| `van_hoc` | Văn học / sách |
+| `van_hoc` | Văn học / sách (nay dùng bản 20 chủ đề ở trên) |
 | `bao_chi` | Tin tức báo chí |
 | `bach_khoa` | Bách khoa |
 | `cong_van` | Văn bản hành chính / chính sách |
@@ -125,6 +154,15 @@ social_post ngắn). Dùng làm few-shot khi cần giọng văn cụ thể.
 `social_post.jsonl` (75 bài) thực chất là TIN NGẮN, không phải bài social thật — chỉ tham
 khảo độ ngắn gọn, xem ghi chú trong `references/social_post.md`.
 
+`examples/generic/<genre>_seed.jsonl` — 20 chủ đề × 50 bài (1.000 bài, 1.8MB).
+Tập bài mẫu đã tinh lọc từ kho ngữ liệu (lọc nhiễu → chấm điểm → xếp hạng),
+**chưa qua người bản ngữ xác nhận** (`type_reviewed=false`).
+
+> ⚠ Chỉ nạp vào prompt khi bật `allow_unreviewed=True`. Mặc định
+> (`allow_unreviewed=False`) các thể loại phổ thông **chưa nạp bài mẫu nào**,
+> vẫn có thẻ quy tắc. Bóng đá có 23 bài đã được giáo viên bản ngữ xác nhận
+> (`type_reviewed=true`) nên dùng được ngay ở cấu hình mặc định.
+
 ## Profile (độ dài prompt)
 
 `--profile min|lite|full` điều chỉnh lượng ngữ cảnh nạp vào:
@@ -138,6 +176,36 @@ khảo độ ngắn gọn, xem ghi chú trong `references/social_post.md`.
 Lý do mặc định `lite`: đánh giá đa model cho thấy prompt dài (`full`) làm model tầm
 trung/nhỏ **bịa thêm dữ kiện**. Production nên dùng `lite` + lớp kiểm tra đầu ra
 (`bin/check_fabrication.py`).
+
+### `--model-tier small|large`
+
+Thay cho `--profile`: chọn cấu hình theo năng lực model.
+
+| tier | Nạp gì | Dùng khi |
+|------|--------|----------|
+| `small` | thẻ quy tắc gọn + **tự bật `--revise`** (sửa 1 lần sau kiểm tra) | model nhỏ / rẻ |
+| `large` | + đầy đủ quy tắc + **chỗ cho bài mẫu** (2 bài, mỗi bài ≤1.200 ký tự) | model mạnh |
+
+```bash
+python bin/viet_writer.py --genre am_thuc --model-tier large --task "..."
+```
+
+`--revise`: sau khi sinh, chạy `check_style` rồi sửa **một lần** các lỗi thực sự
+(nặng hoặc không phải hint-only). `small` tier tự bật.
+
+### Kiểm tra đầu ra
+
+```bash
+python bin/check_style.py --genre football_ket_qua --task-file task.txt --draft-file draft.txt
+```
+
+Quy tắc S1–S22. Mức chặn: S10 (chữ Hán), S11 (markdown), S15, S16, S18…;
+S21 (tỷ số đứng riêng một dòng) là **đề nghị sửa**, không chặn.
+`write()` tự chuẩn hoá đầu ra (bỏ `**tiêu đề**`) và báo `han_residue` trong
+`write.last_meta` — **không âm thầm sửa nội dung**.
+
+`bin/check_fabrication.py` — phát hiện dữ kiện bịa so với dữ kiện đầu vào.
+`bin/audit_generic_quality.py` — chấm 20 chủ đề hàng loạt.
 
 ```bash
 python bin/viet_writer.py --genre social_post --profile full --task "..."
@@ -154,19 +222,26 @@ vietnamese-writing/
 ├── PROVENANCE.md
 ├── config.example.yaml
 ├── requirements.txt
-├── bin/viet_writer.py            # CLI entry
-├── bin/extract_corpus.py         # (tuỳ chọn) tái tạo corpus
+├── bin/viet_writer.py            # CLI entry (dựng prompt + gọi LLM + chuẩn hoá)
+├── bin/check_style.py            # kiểm tra phong cách S1–S22
+├── bin/check_fabrication.py      # phát hiện dữ kiện bịa trong đầu ra
+├── bin/check_quality.py          # tự kiểm tra chất lượng
+├── bin/audit_generic_quality.py  # chấm 20 chủ đề hàng loạt
+├── bin/extract_generic_cards.py  # tinh lọc thẻ quy tắc từ bài mẫu
+├── bin/build_generic_examples.py # dựng examples/generic (toàn bộ + seed)
+├── bin/extract_football.py       # trích xuất bài bóng đá từ corpus
 ├── bin/extract_short_posts.py    # trích bài ngắn cho social_post
 ├── bin/clean_examples.py         # dọn nhiễu metadata trong examples
-├── bin/check_quality.py          # tự kiểm tra chất lượng
-├── bin/check_fabrication.py      # phát hiện dữ kiện bịa trong đầu ra
 ├── bin/corpus_verify.py          # tra tần suất cách nói theo ngữ liệu
+├── bin/example_ab_test.py        # thí nghiệm đối chứng: có/không bài mẫu
 ├── bin/run_eval.py, summarize_eval.py   # đánh giá độc lập
 ├── src/llm_client.py             # LLM adapter (OpenAI-compatible)
 ├── prompts/system_vi_writer.md   # core system prompt
+├── references/cards/*.md         # thẻ quy tắc cho từng thể loại
 ├── references/*.md               # writing norms by genre (incl. football)
 ├── examples/football/*.jsonl     # real Vietnamese football articles
-├── tests/test_check_fabrication.py
+├── examples/generic/*_seed.jsonl # 20 chủ đề × 50 bài (chưa người xác nhận)
+├── tests/                        # 227 tests
 └── eval/                         # evalset, kết quả, mẫu chấm mù
 ```
 

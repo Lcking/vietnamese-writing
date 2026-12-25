@@ -63,3 +63,17 @@ def test_dropped_genre_name_validated():
     """不存在的体裁应被拒绝(防止拼错静默生效)。"""
     with pytest.raises(Exception):
         vw.build_prompt("khong_ton_tai", profile="full")
+
+
+def test_legacy_genres_have_rules():
+    """5 个旧体裁有独立 references/*.md,必须真的接进 prompt。
+
+    GENRE_FILE 此前只映射 4 个足球/社交体裁,导致 bach_khoa / bao_chi /
+    chuyen_mon / cong_van / mang_xa_hoi 五个体裁注入 0 字符体裁规则。
+    """
+    legacy = ["bach_khoa", "bao_chi", "chuyen_mon", "cong_van", "mang_xa_hoi"]
+    for g in legacy:
+        assert g in vw.GENRE_FILE, f"{g} 未接入 GENRE_FILE"
+        r = vw.build_prompt(g, profile="full", model_tier="large")
+        chars = r["stats"].get("genre_chars", 0)
+        assert chars > 1000, f"{g} 体裁规则仅 {chars} 字符"

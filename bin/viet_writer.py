@@ -82,6 +82,12 @@ GENRE_FILE = {
     "football_pre_match": "football_pre_match.md",
     "football_analysis": "football_analysis.md",
     "social_post": "social_post.md",
+    # 5 个旧体裁有独立的 references/*.md(非 card 格式),接入以免 0 字符规则
+    "bach_khoa": "bach_khoa.md",
+    "bao_chi": "bao_chi.md",
+    "chuyen_mon": "chuyen_mon.md",
+    "cong_van": "cong_van.md",
+    "mang_xa_hoi": "mang_xa_hoi.md",
 }
 
 # ── 默认预算(字符)。可在 config 里覆盖。──
