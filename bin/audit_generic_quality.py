@@ -61,7 +61,9 @@ VI_CHAR_RE = re.compile(r"[ăâđêôơưàáảãạằắẳẵặầấẩẫ
 
 # 法律/学术/制度类体裁天然使用编号标题和项目列表(`**1. …**`、`* …`)。
 # 这些属于规范文体,不应判为"markdown 残留"或"清单体"。
-STRUCTURED_GENRES = {"phap_luat", "hoc_thuat", "the_che", "y_te", "giao_duc"}
+STRUCTURED_GENRES = {"phap_luat", "hoc_thuat", "the_che", "y_te", "giao_duc",
+                     "cong_viec",   # 职场/技能类常用编号小标题(1. 2. 3.)
+                     "cong_nghe", "tai_chinh", "dia_ly", "quan_su"}
 
 
 def audit(text, genre=None):
